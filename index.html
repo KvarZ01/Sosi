@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <title>Calzen — Трекер калорий</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #000000;
+            color: #ffffff;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .app {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: #000000;
+            overflow-y: auto;
+            padding-bottom: 20px;
+        }
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background: rgba(0,0,0,0.95);
+            border-bottom: 0.5px solid rgba(255,255,255,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logo-icon { font-size: 24px; }
+        .logo-text {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ff3b30, #ff9500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .settings-icon {
+            font-size: 24px;
+            cursor: pointer;
+            padding: 8px;
+            background: #1c1c1e;
+            border-radius: 30px;
+            width: 44px;
+            text-align: center;
+        }
+        .content { flex: 1; padding: 20px 20px 100px 20px; }
+        
+        /* Кольцо калорий */
+        .calorie-ring-container { display: flex; justify-content: center; margin: 20px 0 30px 0; }
+        .calorie-ring { position: relative; width: 220px; height: 220px; }
+        .calorie-ring-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+        .calorie-current { font-size: 48px; font-weight: 800; color: #ff3b30; line-height: 1; }
+        .calorie-target { font-size: 18px; color: #8e8e93; margin-top: 4px; }
+        .calorie-label { font-size: 12px; color: #8e8e93; margin-top: 6px; }
+        
+        /* БЖУ */
+        .macros-container { margin-bottom: 24px; }
+        .macro-row-item { background: #1c1c1e; border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; }
+        .macro-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .macro-name { flex: 1; font-size: 14px; font-weight: 500; }
+        .macro-values { font-size: 13px; font-weight: 600; color: #ff9f0a; }
+        .macro-bar { background: #2c2c2e; border-radius: 8px; height: 8px; overflow: hidden; }
+        .macro-fill { height: 100%; border-radius: 8px; transition: width 0.3s ease; }
+        .protein-fill { background: #0a84ff; }
+        .fats-fill { background: #ff9f0a; }
+        .carbs-fill { background: #30d158; }
+        
+        /* Вода */
+        .water-container { background: #1c1c1e; border-radius: 20px; padding: 16px; margin-bottom: 24px; }
+        .water-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .water-name { flex: 1; font-size: 16px; font-weight: 600; }
+        .water-values { font-size: 14px; font-weight: 600; color: #0a84ff; }
+        .water-bar { background: #2c2c2e; border-radius: 10px; height: 10px; overflow: hidden; margin-bottom: 16px; }
+        .water-fill { background: #0a84ff; height: 100%; border-radius: 10px; transition: width 0.3s ease; }
+        .water-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .water-btn-small { background: #2c2c2e; border: none; padding: 8px 16px; border-radius: 20px; color: #0a84ff; font-weight: 600; font-size: 13px; cursor: pointer; }
+        .edit-water-btn { background: #2c2c2e; border: none; padding: 6px 12px; border-radius: 20px; color: #0a84ff; font-size: 14px; cursor: pointer; margin-left: auto; }
+        
+        .add-food-button { margin-bottom: 20px; }
+        .add-food-main { width: 100%; background: linear-gradient(135deg, #ff3b30, #ff9500); border: none; padding: 16px; border-radius: 24px; color: white; font-weight: 700; font-size: 16px; cursor: pointer; }
+        
+        .ai-fab { position: fixed; bottom: 100px; right: 20px; width: 60px; height: 60px; background: linear-gradient(135deg, #0a84ff, #5e5ce0); border-radius: 30px; display: flex; align-items: center; justify-content: center; font-size: 28px; cursor: pointer; box-shadow: 0 4px 15px rgba(10,132,255,0.4); z-index: 20; }
+        
+        .history-section { padding: 0 20px 20px 20px; }
+        .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; color: #8e8e93; font-size: 14px; }
+        .history-total { background: #1c1c1e; padding: 4px 10px; border-radius: 20px; font-size: 12px; color: #ff9f0a; }
+        .history-list { max-height: 250px; overflow-y: auto; }
+        .history-item { background: #1c1c1e; border-radius: 14px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .history-item-info { flex: 1; }
+        .history-item-name { font-weight: 600; font-size: 15px; }
+        .history-item-details { font-size: 12px; color: #8e8e93; margin-top: 2px; }
+        .history-item-macros { font-size: 11px; color: #8e8e93; margin-top: 4px; }
+        .edit-history-btn, .delete-history-btn { border: none; padding: 6px 12px; border-radius: 10px; color: white; font-size: 12px; cursor: pointer; margin-left: 6px; }
+        .edit-history-btn { background: #0a84ff; }
+        .delete-history-btn { background: #ff3b30; }
+        
+        /* Модальные окна */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; }
+        .modal-container { background: #1c1c1e; border-radius: 28px; width: 90%; max-width: 380px; max-height: 85vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 0.5px solid #2c2c2e; }
+        .modal-header h3 { font-size: 20px; }
+        .modal-close { font-size: 28px; cursor: pointer; color: #8e8e93; }
+        .modal-body { padding: 20px; }
+        .modal-footer { padding: 16px 20px; border-top: 0.5px solid #2c2c2e; }
+        .modal-footer button { width: 100%; background: #0a84ff; border: none; padding: 14px; border-radius: 14px; color: white; font-weight: 600; cursor: pointer; }
+        
+        .param-group { margin-bottom: 16px; }
+        .param-group label { display: block; font-size: 14px; color: #8e8e93; margin-bottom: 6px; }
+        .param-group input, .param-group select { width: 100%; background: #2c2c2e; border: none; padding: 12px; border-radius: 12px; color: white; font-size: 15px; }
+        .param-divider { height: 1px; background: #2c2c2e; margin: 20px 0; }
+        
+        .macro-inputs-modal { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+        .macro-inputs-modal input { background: #2c2c2e; border: none; padding: 12px; border-radius: 12px; color: white; text-align: center; }
+        
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="app-header">
+        <div class="logo-area"><span class="logo-icon">🔥</span><span class="logo-text">Calzen</span></div>
+        <div class="settings-icon" id="settingsButton">⚙️</div>
+    </div>
+
+    <div class="content">
+        <div class="calorie-ring-container">
+            <div class="calorie-ring">
+                <svg width="220" height="220" viewBox="0 0 220 220">
+                    <circle cx="110" cy="110" r="95" fill="none" stroke="#1c1c1e" stroke-width="14"/>
+                    <circle id="calorieRingProgress" cx="110" cy="110" r="95" fill="none" stroke="#ff3b30" stroke-width="14" stroke-dasharray="596.9" stroke-dashoffset="596.9" stroke-linecap="round" transform="rotate(-90 110 110)"/>
+                </svg>
+                <div class="calorie-ring-text">
+                    <div class="calorie-current" id="calorieCurrent">0</div>
+                    <div class="calorie-target">/ <span id="calorieTarget">2500</span></div>
+                    <div class="calorie-label">калорий</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="macros-container">
+            <div class="macro-row-item">
+                <div class="macro-header"><span class="macro-icon">🥩</span><span class="macro-name">Белки</span><span class="macro-values"><span id="proteinCurrent">0</span> / <span id="proteinTarget">150</span> г</span></div>
+                <div class="macro-bar"><div class="macro-fill protein-fill" id="proteinFill" style="width: 0%"></div></div>
+            </div>
+            <div class="macro-row-item">
+                <div class="macro-header"><span class="macro-icon">🧈</span><span class="macro-name">Жиры</span><span class="macro-values"><span id="fatsCurrent">0</span> / <span id="fatsTarget">65</span> г</span></div>
+                <div class="macro-bar"><div class="macro-fill fats-fill" id="fatsFill" style="width: 0%"></div></div>
+            </div>
+            <div class="macro-row-item">
+                <div class="macro-header"><span class="macro-icon">🍚</span><span class="macro-name">Углеводы</span><span class="macro-values"><span id="carbsCurrent">0</span> / <span id="carbsTarget">250</span> г</span></div>
+                <div class="macro-bar"><div class="macro-fill carbs-fill" id="carbsFill" style="width: 0%"></div></div>
+            </div>
+        </div>
+
+        <div class="water-container">
+            <div class="water-header">
+                <span class="water-icon">💧</span>
+                <span class="water-name">Вода</span>
+                <span class="water-values"><span id="waterCurrent">0</span> / <span id="waterTarget">2000</span> мл</span>
+                <button class="edit-water-btn" id="editWaterBtn">✏️</button>
+            </div>
+            <div class="water-bar"><div class="water-fill" id="waterFill" style="width: 0%"></div></div>
+            <div class="water-buttons" id="waterButtons">
+                <button class="water-btn-small" data-water="50">+50</button>
+                <button class="water-btn-small" data-water="100">+100</button>
+                <button class="water-btn-small" data-water="150">+150</button>
+                <button class="water-btn-small" data-water="200">+200</button>
+                <button class="water-btn-small" data-water="250">+250</button>
+                <button class="water-btn-small" data-water="500">+500</button>
+            </div>
+        </div>
+
+        <div class="add-food-button"><button class="add-food-main" id="addFoodMainBtn">🍽️ Добавить приём пищи</button></div>
+    </div>
+
+    <div class="ai-fab" id="aiFabButton">🤖</div>
+
+    <div class="history-section">
+        <div class="history-header"><span>📋 Сегодня</span><span class="history-total" id="mealsCount">0</span></div>
+        <div id="mealsHistoryList" class="history-list"></div>
+    </div>
+</div>
+
+<!-- МОДАЛКА НАСТРОЕК -->
+<div id="settingsModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3>⚙️ Параметры</h3><span class="modal-close" id="closeSettingsBtn">&times;</span></div>
+        <div class="modal-body">
+            <div class="param-group"><label>👤 Имя</label><input type="text" id="userFullName"></div>
+            <div class="param-group"><label>⚖️ Вес (кг)</label><input type="number" id="userWeight" step="0.1"></div>
+            <div class="param-group"><label>📏 Рост (см)</label><input type="number" id="userHeight"></div>
+            <div class="param-group"><label>🎂 Возраст</label><input type="number" id="userAge"></div>
+            <div class="param-group"><label>⚧ Пол</label><select id="userGender"><option value="male">Мужской</option><option value="female">Женский</option></select></div>
+            <div class="param-group"><label>🏃 Активность</label><select id="userActivity"><option value="1.2">Минимальная</option><option value="1.375">Низкая</option><option value="1.55">Средняя</option><option value="1.725">Высокая</option><option value="1.9">Очень высокая</option></select></div>
+            <div class="param-group"><label>🎯 Цель</label><select id="userGoal"><option value="maintain">Поддержание</option><option value="lose">Похудение</option><option value="gain">Набор массы</option></select></div>
+            <div class="param-divider"></div>
+            <div class="param-group"><label>🔥 Калории</label><input type="number" id="setCalorieGoalModal"></div>
+            <div class="param-group"><label>🥩 Белки (г)</label><input type="number" id="setProteinGoalModal"></div>
+            <div class="param-group"><label>🧈 Жиры (г)</label><input type="number" id="setFatsGoalModal"></div>
+            <div class="param-group"><label>🍚 Углеводы (г)</label><input type="number" id="setCarbsGoalModal"></div>
+            <div class="param-group"><label>💧 Вода (мл)</label><input type="number" id="setWaterGoalModal"></div>
+        </div>
+        <div class="modal-footer"><button id="saveSettingsBtn">💾 Сохранить</button></div>
+    </div>
+</div>
+
+<!-- МОДАЛКА ДОБАВЛЕНИЯ ЕДЫ -->
+<div id="addFoodModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3 id="foodModalTitle">🍽️ Добавить еду</h3><span class="modal-close" id="closeAddFoodBtn">&times;</span></div>
+        <div class="modal-body">
+            <input type="hidden" id="editingFoodId">
+            <input type="text" id="foodName" placeholder="Название" style="width:100%; background:#2c2c2e; border:none; padding:12px; border-radius:12px; color:white; margin-bottom:12px;">
+            <input type="number" id="foodCal" placeholder="Калории" style="width:100%; background:#2c2c2e; border:none; padding:12px; border-radius:12px; color:white; margin-bottom:12px;">
+            <div class="macro-inputs-modal">
+                <input type="number" id="foodProt" placeholder="Белки">
+                <input type="number" id="foodFat" placeholder="Жиры">
+                <input type="number" id="foodCarb" placeholder="Углеводы">
+            </div>
+            <select id="foodMealType" style="width:100%; background:#2c2c2e; border:none; padding:12px; border-radius:12px; color:white; margin-bottom:12px;">
+                <option value="breakfast">🍳 Завтрак</option>
+                <option value="lunch">🥗 Обед</option>
+                <option value="dinner">🍲 Ужин</option>
+                <option value="snack">🍎 Перекус</option>
+            </select>
+            <button id="confirmAddFoodBtn" style="width:100%; background:#ff3b30; border:none; padding:14px; border-radius:14px; color:white; font-weight:600; cursor:pointer;">Добавить</button>
+        </div>
+    </div>
+</div>
+
+<!-- МОДАЛКА РЕДАКТИРОВАНИЯ ВОДЫ -->
+<div id="editWaterModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3>💧 Редактировать воду</h3><span class="modal-close" id="closeEditWaterBtn">&times;</span></div>
+        <div class="modal-body">
+            <div class="param-group"><label>Количество воды (мл)</label><input type="number" id="editWaterAmount"></div>
+            <button id="saveWaterBtn" style="width:100%; background:#0a84ff; border:none; padding:14px; border-radius:14px; color:white; font-weight:600; cursor:pointer; margin-bottom:10px;">💾 Сохранить</button>
+            <button id="resetWaterBtn" style="width:100%; background:#ff3b30; border:none; padding:14px; border-radius:14px; color:white; font-weight:600; cursor:pointer;">🗑️ Сбросить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ДАННЫЕ
+    let appData = {
+        water: { today: 0 },
+        food: [],
+        userProfile: { name: "Гость", weight: 70, height: 170, age: 30, gender: "male", activity: 1.55, goal: "maintain" },
+        settings: { waterGoal: 2000, calorieGoal: 2500, proteinGoal: 150, fatsGoal: 65, carbsGoal: 250 }
+    };
+
+    function loadData() {
+        let saved = localStorage.getItem('calzenData');
+        if (saved) appData = JSON.parse(saved);
+        updateUI();
+    }
+    function saveData() { localStorage.setItem('calzenData', JSON.stringify(appData)); }
+
+    // ВОДА
+    function addWater(ml) {
+        if (isNaN(ml) || ml <= 0) return;
+        appData.water.today += ml;
+        saveData();
+        updateUI();
+    }
+    function openEditWater() {
+        document.getElementById('editWaterAmount').value = appData.water.today;
+        document.getElementById('editWaterModal').style.display = 'flex';
+    }
+    function saveWaterEdit() {
+        let val = parseInt(document.getElementById('editWaterAmount').value);
+        if (!isNaN(val) && val >= 0) appData.water.today = val;
+        saveData();
+        updateUI();
+        document.getElementById('editWaterModal').style.display = 'none';
+    }
+    function resetWater() {
+        if (confirm('Сбросить всю воду?')) appData.water.today = 0;
+        saveData();
+        updateUI();
+        document.getElementById('editWaterModal').style.display = 'none';
+    }
+
+    // ЕДА
+    function openAddFood(editId = null) {
+        if (editId) {
+            let food = appData.food.find(f => f.id == editId);
+            if (food) {
+                document.getElementById('editingFoodId').value = food.id;
+                document.getElementById('foodName').value = food.name;
+                document.getElementById('foodCal').value = food.calories;
+                document.getElementById('foodProt').value = food.protein || 0;
+                document.getElementById('foodFat').value = food.fats || 0;
+                document.getElementById('foodCarb').value = food.carbs || 0;
+                document.getElementById('foodMealType').value = food.mealType || 'snack';
+                document.getElementById('foodModalTitle').innerHTML = '✏️ Редактировать';
+                document.getElementById('confirmAddFoodBtn').innerHTML = 'Сохранить';
+            }
+        } else {
+            document.getElementById('editingFoodId').value = '';
+            document.getElementById('foodName').value = '';
+            document.getElementById('foodCal').value = '';
+            document.getElementById('foodProt').value = '';
+            document.getElementById('foodFat').value = '';
+            document.getElementById('foodCarb').value = '';
+            document.getElementById('foodModalTitle').innerHTML = '🍽️ Добавить еду';
+            document.getElementById('confirmAddFoodBtn').innerHTML = 'Добавить';
+        }
+        document.getElementById('addFoodModal').style.display = 'flex';
+    }
+    function saveFood() {
+        let name = document.getElementById('foodName').value;
+        let cal = parseInt(document.getElementById('foodCal').value);
+        let prot = parseInt(document.getElementById('foodProt').value) || 0;
+        let fat = parseInt(document.getElementById('foodFat').value) || 0;
+        let carb = parseInt(document.getElementById('foodCarb').value) || 0;
+        let mealType = document.getElementById('foodMealType').value;
+        if (!name || isNaN(cal)) { alert('Заполните название и калории'); return; }
+        let editId = document.getElementById('editingFoodId').value;
+        if (editId) {
+            let idx = appData.food.findIndex(f => f.id == editId);
+            if (idx !== -1) {
+                appData.food[idx] = { ...appData.food[idx], name, calories: cal, protein: prot, fats: fat, carbs: carb, mealType, time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) };
+            }
+        } else {
+            appData.food.push({ id: Date.now(), name, calories: cal, protein: prot, fats: fat, carbs: carb, mealType, time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), date: new Date().toDateString() });
+        }
+        saveData();
+        updateUI();
+        document.getElementById('addFoodModal').style.display = 'none';
+    }
+    function deleteFood(id) {
+        if (confirm('Удалить?')) appData.food = appData.food.filter(f => f.id !== id);
+        saveData();
+        updateUI();
+    }
+    function editFood(id) { openAddFood(id); }
+
+    // НАСТРОЙКИ
+    function openSettings() {
+        let m = document.getElementById('settingsModal');
+        document.getElementById('userFullName').value = appData.userProfile.name;
+        document.getElementById('userWeight').value = appData.userProfile.weight;
+        document.getElementById('userHeight').value = appData.userProfile.height;
+        document.getElementById('userAge').value = appData.userProfile.age;
+        document.getElementById('userGender').value = appData.userProfile.gender;
+        document.getElementById('userActivity').value = appData.userProfile.activity;
+        document.getElementById('userGoal').value = appData.userProfile.goal;
+        document.getElementById('setCalorieGoalModal').value = appData.settings.calorieGoal;
+        document.getElementById('setProteinGoalModal').value = appData.settings.proteinGoal;
+        document.getElementById('setFatsGoalModal').value = appData.settings.fatsGoal;
+        document.getElementById('setCarbsGoalModal').value = appData.settings.carbsGoal;
+        document.getElementById('setWaterGoalModal').value = appData.settings.waterGoal;
+        m.style.display = 'flex';
+    }
+    function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; }
+    function saveSettings() {
+        appData.userProfile.name = document.getElementById('userFullName').value || 'Гость';
+        appData.userProfile.weight = parseFloat(document.getElementById('userWeight').value) || 70;
+        appData.userProfile.height = parseInt(document.getElementById('userHeight').value) || 170;
+        appData.userProfile.age = parseInt(document.getElementById('userAge').value) || 30;
+        appData.userProfile.gender = document.getElementById('userGender').value;
+        appData.userProfile.activity = document.getElementById('userActivity').value;
+        appData.userProfile.goal = document.getElementById('userGoal').value;
+        let c = parseInt(document.getElementById('setCalorieGoalModal').value);
+        if (c > 0) appData.settings.calorieGoal = c;
+        let p = parseInt(document.getElementById('setProteinGoalModal').value);
+        if (p > 0) appData.settings.proteinGoal = p;
+        let f = parseInt(document.getElementById('setFatsGoalModal').value);
+        if (f > 0) appData.settings.fatsGoal = f;
+        let cb = parseInt(document.getElementById('setCarbsGoalModal').value);
+        if (cb > 0) appData.settings.carbsGoal = cb;
+        let w = parseInt(document.getElementById('setWaterGoalModal').value);
+        if (w > 0) appData.settings.waterGoal = w;
+        saveData();
+        updateUI();
+        closeSettings();
+    }
+
+    // ОБНОВЛЕНИЕ ЭКРАНА
+    function updateUI() {
+        let today = new Date().toDateString();
+        let todayFood = appData.food.filter(f => f.date === today);
+        let totals = { calories: 0, protein: 0, fats: 0, carbs: 0 };
+        todayFood.forEach(f => {
+            totals.calories += f.calories;
+            totals.protein += f.protein || 0;
+            totals.fats += f.fats || 0;
+            totals.carbs += f.carbs || 0;
+        });
+        let calPercent = Math.min((totals.calories / appData.settings.calorieGoal) * 100, 100);
+        let ring = document.getElementById('calorieRingProgress');
+        if (ring) ring.style.strokeDashoffset = 596.9 - (calPercent / 100) * 596.9;
+        document.getElementById('calorieCurrent').innerText = totals.calories;
+        document.getElementById('calorieTarget').innerText = appData.settings.calorieGoal;
+        document.getElementById('proteinCurrent').innerText = totals.protein;
+        document.getElementById('proteinTarget').innerText = appData.settings.proteinGoal;
+        document.getElementById('proteinFill').style.width = Math.min((totals.protein / appData.settings.proteinGoal) * 100, 100) + '%';
+        document.getElementById('fatsCurrent').innerText = totals.fats;
+        document.getElementById('fatsTarget').innerText = appData.settings.fatsGoal;
+        document.getElementById('fatsFill').style.width = Math.min((totals.fats / appData.settings.fatsGoal) * 100, 100) + '%';
+        document.getElementById('carbsCurrent').innerText = totals.carbs;
+        document.getElementById('carbsTarget').innerText = appData.settings.carbsGoal;
+        document.getElementById('carbsFill').style.width = Math.min((totals.carbs / appData.settings.carbsGoal) * 100, 100) + '%';
+        document.getElementById('waterCurrent').innerText = appData.water.today;
+        document.getElementById('waterTarget').innerText = appData.settings.waterGoal;
+        document.getElementById('waterFill').style.width = Math.min((appData.water.today / appData.settings.waterGoal) * 100, 100) + '%';
+        let list = document.getElementById('mealsHistoryList');
+        if (list) {
+            list.innerHTML = todayFood.map(f => `
+                <div class="history-item">
+                    <div class="history-item-info">
+                        <div class="history-item-name">${f.name}</div>
+                        <div class="history-item-details">${f.time}</div>
+                        <div class="history-item-macros">${f.calories} ккал | б ${f.protein} | ж ${f.fats} | у ${f.carbs}</div>
+                    </div>
+                    <div>
+                        <button class="edit-history-btn" onclick="editFood(${f.id})">✏️</button>
+                        <button class="delete-history-btn" onclick="deleteFood(${f.id})">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+            if (todayFood.length === 0) list.innerHTML = '<div style="color:#8e8e93; text-align:center; padding:20px;">Нет записей</div>';
+            document.getElementById('mealsCount').innerText = todayFood.length;
+        }
+    }
+
+    // ИНИЦИАЛИЗАЦИЯ
+    document.addEventListener('DOMContentLoaded', function() {
+        loadData();
+        document.getElementById('settingsButton').onclick = openSettings;
+        document.getElementById('closeSettingsBtn').onclick = closeSettings;
+        document.getElementById('saveSettingsBtn').onclick = saveSettings;
+        document.getElementById('addFoodMainBtn').onclick = () => openAddFood();
+        document.getElementById('closeAddFoodBtn').onclick = () => document.getElementById('addFoodModal').style.display = 'none';
+        document.getElementById('confirmAddFoodBtn').onclick = saveFood;
+        document.getElementById('editWaterBtn').onclick = openEditWater;
+        document.getElementById('closeEditWaterBtn').onclick = () => document.getElementById('editWaterModal').style.display = 'none';
+        document.getElementById('saveWaterBtn').onclick = saveWaterEdit;
+        document.getElementById('resetWaterBtn').onclick = resetWater;
+        document.querySelectorAll('[data-water]').forEach(btn => {
+            btn.onclick = () => addWater(parseInt(btn.getAttribute('data-water')));
+        });
+        window.onclick = function(e) {
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) e.target.style.display = 'none';
+        };
+    });
+</script>
+</body>
+</html>
